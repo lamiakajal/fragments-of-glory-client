@@ -1,9 +1,8 @@
 :root {
   --ink: #0e1118;
-  --night: #1a2030;
   --gilt: #c9a45c;
   --parchment: #ece3cf;
-  --muted: #a9a290;
+  --muted: #b3ac9a;
   color-scheme: dark;
 }
 
@@ -14,14 +13,21 @@
 html,
 body {
   margin: 0;
+  height: 100%;
   background: var(--ink);
   color: var(--parchment);
   font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
-  line-height: 1.6;
+  line-height: 1.55;
 }
 
 a {
   color: var(--gilt);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
 }
 
 :focus-visible {
@@ -29,67 +35,287 @@ a {
   outline-offset: 3px;
 }
 
-.shell {
-  min-height: 100svh;
-  max-width: 44rem;
-  margin: 0 auto;
-  padding: clamp(1.5rem, 6vw, 4rem) 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 2.5rem;
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
-h1 {
+/* Intro */
+.intro {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 2rem 1.25rem;
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 30%, #2a3350 0%, var(--ink) 70%);
+}
+
+.intro h1 {
   margin: 0;
-  font-size: clamp(2.4rem, 9vw, 4.5rem);
+  font-size: clamp(2.6rem, 10vw, 5.5rem);
   font-weight: 400;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
   line-height: 1.05;
 }
 
-h2 {
-  margin: 0 0 1rem;
-  font-size: 1.25rem;
+.lede {
+  margin: 0;
+  max-width: 34rem;
+  color: var(--muted);
+}
+
+.primary {
+  padding: 0.85rem 2rem;
+  border: 1px solid var(--gilt);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--parchment);
+  transition: background 0.2s;
+}
+
+.primary:hover {
+  background: #c9a45c33;
+}
+
+.credit {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* Stage */
+.stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ink);
+}
+
+.viewer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  /* Lets vertical page gestures through while we handle horizontal swipes. */
+  touch-action: pan-y;
+}
+
+.world {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  --zoom: 1;
+  will-change: transform;
+}
+
+.artwork {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.artwork-message {
+  position: absolute;
+  left: 50%;
+  top: 1.25rem;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.4rem 1rem;
+  background: #000a;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to top, #0e1118e6 0%, #0e111800 55%),
+    radial-gradient(ellipse at center, transparent 55%, #0e111880 100%);
+}
+
+.frame {
+  position: absolute;
+  inset: clamp(8px, 2vw, 22px);
+  border: 1px solid #c9a45c66;
+  pointer-events: none;
+}
+
+.veil {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Hotspots cancel the camera zoom so they stay the same size on screen. */
+.hotspot {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  transform: translate(-50%, -50%) scale(calc(1 / var(--zoom)));
+}
+
+.hotspot-dot {
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  background: var(--gilt);
+  box-shadow: 0 0 0 3px #0e1118aa;
+  animation: pulse 2.4s ease-out infinite;
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 #c9a45cb3;
+  }
+  100% {
+    box-shadow: 0 0 0 16px #c9a45c00;
+  }
+}
+
+.minimap {
+  position: absolute;
+  top: clamp(1rem, 3vw, 2rem);
+  right: clamp(1rem, 3vw, 2rem);
+  width: clamp(72px, 14vw, 140px);
+  aspect-ratio: 16 / 9;
+  border: 1px solid #c9a45c99;
+  background: #0e1118b3;
+  pointer-events: none;
+}
+
+.minimap-view {
+  position: absolute;
+  border: 2px solid var(--gilt);
+  background: #c9a45c33;
+  transition: all 1.2s ease;
+}
+
+.caption {
+  position: absolute;
+  left: clamp(1.25rem, 5vw, 4rem);
+  bottom: 6rem;
+  max-width: min(34rem, calc(100% - 2.5rem));
+  pointer-events: none;
+}
+
+.caption h2 {
+  margin: 0.25rem 0 0.5rem;
+  font-size: clamp(2rem, 6vw, 3.75rem);
   font-weight: 400;
+  line-height: 1.05;
+}
+
+.caption p {
+  margin: 0;
+}
+
+.caption .chapter-label {
   color: var(--gilt);
 }
 
-.lede {
-  margin: 1rem 0 0;
-  color: var(--muted);
-  max-width: 36rem;
+.stage[data-hotspot='open'] .caption {
+  opacity: 0;
 }
 
-.chapters {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.75rem;
+.panel {
+  position: absolute;
+  right: clamp(1.25rem, 5vw, 4rem);
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(22rem, calc(100% - 2.5rem));
+  padding: 1.25rem 1.5rem;
+  background: #0e1118ee;
+  border: 1px solid #c9a45c88;
 }
 
-.chapters li {
+.panel h3 {
+  margin: 0 0 0.5rem;
+  font-weight: 400;
+  font-size: 1.4rem;
+}
+
+.panel p {
+  margin: 0 0 1rem;
+}
+
+.panel button,
+.chapters-nav button {
+  padding: 0.5rem 1rem;
+  min-height: 44px;
+  background: #0e1118cc;
+  border: 1px solid #c9a45c88;
+  border-radius: 999px;
+}
+
+.chapters-nav {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1.25rem;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid #ffffff1f;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0 1rem;
 }
 
-.chapter-name {
-  color: var(--muted);
-  min-width: 8rem;
+.chapters-nav button[aria-current='true'] {
+  background: var(--gilt);
+  color: var(--ink);
 }
 
-.note {
-  margin-top: 1.5rem;
-  color: var(--muted);
-  font-style: italic;
+.chapters-nav button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.credit-corner {
+  position: absolute;
+  right: clamp(1.25rem, 5vw, 4rem);
+  bottom: 0.4rem;
+  font-size: 0.75rem;
+}
+
+/* Phones: the detail panel becomes a bottom sheet and the caption shrinks. */
+@media (max-width: 640px) {
+  .panel {
+    top: auto;
+    right: 1rem;
+    left: 1rem;
+    bottom: 6rem;
+    width: auto;
+    transform: none;
+  }
+
+  .caption {
+    bottom: 7.5rem;
+  }
+
+  .credit-corner {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
