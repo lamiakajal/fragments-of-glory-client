@@ -2,7 +2,7 @@
 
 A responsive, cinematic historical web experience created by **Lamia Kajal**.
 
-> Status: **Phase 1 — foundation.** The cinematic scene viewer is built in Phase 2.
+> Status: **Phase 2 — cinematic prototype.** Intro, first scene viewer, camera zoom and navigation are working.
 > All artwork and text are **PLACEHOLDER — NOT FINAL MEDIA**.
 
 This repository contains the website only. The API lives in a separate repository:
@@ -10,6 +10,11 @@ This repository contains the website only. The API lives in a separate repositor
 The client works with local scene data, even when the server is offline.
 
 ## Features (current)
+
+- Intro screen and a scene/chapter viewer with a camera-style zoom and pan (GSAP timelines)
+- Hotspots that zoom the camera to a point of interest and open a detail panel
+- Keyboard, mouse, touch and swipe controls, plus a minimap
+- Reduced-motion support, loading and error states
 
 - Next.js App Router with strict TypeScript
 - Central `siteConfig` for name, URL, SEO and social metadata
@@ -22,7 +27,7 @@ The client works with local scene data, even when the server is offline.
 ## Technology stack
 
 Next.js, React, TypeScript, Zod, Vitest, Playwright, ESLint, Prettier.
-GSAP is added in Phase 2 when the first animation is written.
+GSAP drives the camera and transitions.
 
 ## Local setup
 
@@ -50,6 +55,16 @@ Open http://localhost:3000.
 | `npm run build`        | Production build                                        |
 | `npm run check`        | Format check, lint, typecheck, tests and build          |
 
+## Controls
+
+| Input    | Action                                                                                  |
+| -------- | --------------------------------------------------------------------------------------- |
+| Mouse    | Click a glowing hotspot to zoom in; use the chapter buttons to change scene             |
+| Keyboard | Left/Right arrows change scene, Escape zooms out, Tab reaches hotspots, Enter opens one |
+| Touch    | Swipe left/right to change scene, tap a hotspot                                         |
+
+With reduced motion enabled in the operating system, all transitions are instant.
+
 ## Environment variables
 
 | Name                       | Purpose                                    |
@@ -63,10 +78,11 @@ Never commit real secrets. `.env.local` is ignored by Git.
 
 ```text
 src/
-  app/          Next.js routes, layout, robots, sitemap
-  components/   UI components
+  app/          Next.js routes, layout, loading/error pages, robots, sitemap
+  components/   Experience (viewer) and Artwork
+  hooks/        usePrefersReducedMotion
+  lib/          Camera maths, navigation reducer, swipe detection, siteConfig, schema
   data/         Local scene data (validated at load)
-  lib/          siteConfig and the scene schema
 tests/e2e/      Playwright tests
 ```
 
@@ -74,7 +90,8 @@ tests/e2e/      Playwright tests
 
 1. Put final artwork in `public/`.
 2. In `src/data/scenes.ts`, set the scene's `artwork.kind` to `'image'` and `src` to the file path.
-3. Replace `public/og-placeholder.svg` with a final 1200×630 preview image and update `ogImage` in `src/lib/siteConfig.ts` if the file name changes.
+3. Use a 16:9 image. Hotspot positions (`x`, `y`, from 0 to 1) are measured on the visible frame, so re-check them after swapping artwork.
+4. Replace `public/og-placeholder.svg` with a final 1200×630 preview image and update `ogImage` in `src/lib/siteConfig.ts` if the file name changes.
 
 ## Git workflow
 
@@ -86,7 +103,7 @@ The site is a standard Next.js app. Hosting, domain and environment variables ar
 
 ## Accessibility notes
 
-Visible focus outlines, semantic headings, reduced-motion support, and text alternatives for artwork. Keyboard, touch and swipe controls arrive with the scene viewer.
+Visible focus outlines, semantic headings, reduced-motion support, and text alternatives for artwork. Everything is reachable by keyboard, hotspots are real buttons with labels, focus returns to the hotspot when the detail panel closes, and scene changes are announced to screen readers.
 
 ## Troubleshooting
 
