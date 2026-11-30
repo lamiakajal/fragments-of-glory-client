@@ -2,7 +2,7 @@
 
 A responsive, cinematic historical web experience created by **Lamia Kajal**.
 
-> Status: **Phase 2 — cinematic prototype.** Intro, first scene viewer, camera zoom and navigation are working.
+> Status: **Phase 3 — server connection.** The cinematic viewer works; scenes now load from the server when available and fall back to local data.
 > All artwork and text are **PLACEHOLDER — NOT FINAL MEDIA**.
 
 This repository contains the website only. The API lives in a separate repository:
@@ -54,6 +54,12 @@ Open http://localhost:3000.
 | `npm run typecheck`    | Type-check without emitting files                       |
 | `npm run build`        | Production build                                        |
 | `npm run check`        | Format check, lint, typecheck, tests and build          |
+
+## Server connection
+
+If `NEXT_PUBLIC_API_BASE_URL` is set, the home page asks `GET /api/v1/scenes` for scene data (waiting at most 2.5 seconds, cached for 60 seconds). The response is validated with the same schema as the local data. If the variable is empty, the server is offline, it is slow, or the data is invalid, the site quietly uses the local scenes in `src/data/scenes.ts`. Visitors never see an error because of the server.
+
+The API URL is only ever read from the environment, never hard-coded.
 
 ## Controls
 

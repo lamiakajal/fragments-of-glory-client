@@ -1,7 +1,11 @@
 import { Experience } from '@/components/Experience';
-import { scenes } from '@/data/scenes';
+import { loadScenes } from '@/lib/api';
 
-export default function HomePage() {
-  // Scene data is local, so the experience never depends on the server.
+// Re-check the server for fresh scene data at most once a minute.
+export const revalidate = 60;
+
+export default async function HomePage() {
+  // Falls back to local scenes, so the page works even if the server is down.
+  const { scenes } = await loadScenes();
   return <Experience scenes={scenes} />;
 }
