@@ -19,7 +19,7 @@ function resolveSiteUrl(raw: string | undefined): string {
 export const siteConfig = {
   name: 'Fragments of Glory',
   description:
-    'A cinematic journey through painted moments of history. Created by Lamia Kajal.',
+    'A cinematic journey through ancient Babylon, told in original painted scenes. Created by Lamia Kajal.',
   url: resolveSiteUrl(process.env.NEXT_PUBLIC_SITE_URL),
   locale: 'en_US',
   creator: {
@@ -34,8 +34,8 @@ export const siteConfig = {
     'cinematic history',
     'interactive history',
   ],
-  // PLACEHOLDER — NOT FINAL MEDIA. Replace with a final 1200x630 preview image.
-  ogImage: '/og-placeholder.svg',
+  // 1200x630 social preview, cropped from the Ishtar Gate scene.
+  ogImage: '/og-image.jpg',
   // Read from the environment so no production URL is ever hard-coded.
   apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL ?? '',
 } as const;

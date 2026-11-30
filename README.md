@@ -2,8 +2,7 @@
 
 A responsive, cinematic historical web experience created by **Lamia Kajal**.
 
-> Status: **Phase 3 — server connection.** The cinematic viewer works; scenes now load from the server when available and fall back to local data.
-> All artwork and text are **PLACEHOLDER — NOT FINAL MEDIA**.
+> Status: **Babylon artwork integrated.** Seven approved scenes are live in the viewer. Two story chapters are still pending and are clearly marked.
 
 This repository contains the website only. The API lives in a separate repository:
 [`fragments-of-glory-server`](https://github.com/lamiakajal/fragments-of-glory-server).
@@ -92,12 +91,36 @@ src/
 tests/e2e/      Playwright tests
 ```
 
-## Replacing placeholder media
+## Artwork
 
-1. Put final artwork in `public/`.
-2. In `src/data/scenes.ts`, set the scene's `artwork.kind` to `'image'` and `src` to the file path.
-3. Use a 16:9 image. Hotspot positions (`x`, `y`, from 0 to 1) are measured on the visible frame, so re-check them after swapping artwork.
-4. Replace `public/og-placeholder.svg` with a final 1200×630 preview image and update `ogImage` in `src/lib/siteConfig.ts` if the file name changes.
+The seven scene backgrounds are original, historical-inspired artwork (not museum photographs and not exact reconstructions). They live in `public/art/`:
+
+| Scene id              | Title                     |
+| --------------------- | ------------------------- |
+| `river-city`          | The River City            |
+| `hammurabi-court`     | The Court of Hammurabi    |
+| `scribes-stars`       | Scribes Beneath the Stars |
+| `revival-city`        | The City Reborn           |
+| `ishtar-gate`         | The Ishtar Gate           |
+| `royal-gardens`       | The Royal Gardens         |
+| `city-walls-pressure` | The City Under Pressure   |
+
+Each scene has two WebP files: the full 2816 px image and a 1408 px version (`-1408.webp`). The browser picks the smaller one on small screens. The original PNG files are about 7 MB each, so they are kept out of the website on purpose.
+
+**Pending chapters:** _Political Transition and Fall_ and _Ruins, Memory, and Legacy_ have no artwork yet. They appear as dashed, disabled chapter buttons and are listed in `pendingChapters` in `src/data/scenes.ts`. No other image is reused for them.
+
+### Adding the two pending scenes later
+
+1. Convert the new image to WebP (full size and a 1408 px version) and put both in `public/art/`.
+2. Move the chapter from `rawPending` into `rawScenes` in `src/data/scenes.ts`, with `artwork`, `focus` and `hotspots`.
+3. Make the same change in the server repository's `src/data/scenes.ts`.
+4. Run `npm test`. A test checks that every image path in the data exists in `public/art/`.
+
+### How cropping works
+
+All artwork is 16:9. The viewer scales it like `object-fit: cover`, so it is never stretched. On a screen narrower than 16:9 (phones, tablets, many laptops) the sides are cropped. `focus` in each scene decides which part stays visible. Hotspot `x` and `y` are fractions of the whole artwork, so they stay on the right object at every size. When some hotspots are cropped off-screen, a "Points of interest" button list appears so they stay reachable.
+
+The social preview image is `public/og-image.jpg` (1200×630, cropped from the Ishtar Gate scene).
 
 ## Git workflow
 
@@ -109,7 +132,7 @@ The site is a standard Next.js app. Hosting, domain and environment variables ar
 
 ## Accessibility notes
 
-Visible focus outlines, semantic headings, reduced-motion support, and text alternatives for artwork. Everything is reachable by keyboard, hotspots are real buttons with labels, focus returns to the hotspot when the detail panel closes, and scene changes are announced to screen readers.
+Visible focus outlines, semantic headings, reduced-motion support, and descriptive text alternatives for every scene image. Everything is reachable by keyboard, hotspots are real buttons with labels, focus returns to the hotspot when the detail panel closes, and scene changes are announced to screen readers.
 
 ## Troubleshooting
 
@@ -124,3 +147,5 @@ PLACEHOLDER — NOT FINAL MEDIA. Final screenshots, a GIF and a demo video will 
 ## Credits
 
 Created and owned by **Lamia Kajal** — https://github.com/lamiakajal
+
+The scene artwork is original generated artwork prepared for this project. It is historical-inspired and should not be presented as an archaeological reconstruction. The short descriptive texts are original and should be reviewed for historical accuracy before launch.

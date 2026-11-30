@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { scenes } from '@/data/scenes';
+import { pendingChapters, scenes } from '@/data/scenes';
 import { Experience } from './Experience';
 
 beforeEach(() => {
@@ -14,54 +14,78 @@ beforeEach(() => {
 });
 
 const begin = () => {
-  render(<Experience scenes={scenes} />);
+  render(<Experience scenes={scenes} pending={pendingChapters} />);
   fireEvent.click(screen.getByRole('button', { name: 'Begin the journey' }));
 };
 
+const sceneTitle = () => screen.getByRole('heading', { level: 2 });
+
 describe('Experience', () => {
-  it('starts on the intro with the title and creator credit', () => {
-    render(<Experience scenes={scenes} />);
+  it('starts on the intro with the title, creator credit and pending note', () => {
+    render(<Experience scenes={scenes} pending={pendingChapters} />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'Fragments of Glory',
     );
     expect(screen.getByRole('link', { name: 'Lamia Kajal' })).toBeInTheDocument();
+    expect(screen.getByText(/still in preparation/)).toBeInTheDocument();
   });
 
   it('shows the first scene after beginning', () => {
     begin();
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
-      'The Lantern Harbor',
-    );
+    expect(sceneTitle()).toHaveTextContent('The River City');
+    expect(screen.getByRole('img', { name: /river quay/ })).toBeInTheDocument();
   });
 
   it('changes scene with the arrow keys', () => {
     begin();
     fireEvent.keyDown(window, { key: 'ArrowRight' });
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
-      'The Hall of Columns',
-    );
+    expect(sceneTitle()).toHaveTextContent('The Court of Hammurabi');
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
-      'The Lantern Harbor',
-    );
+    expect(sceneTitle()).toHaveTextContent('The River City');
   });
 
-  it('changes scene from the chapter buttons', () => {
+  it('can reach all seven scenes from the chapter buttons', () => {
     begin();
-    fireEvent.click(screen.getByRole('button', { name: 'Chapter Three' }));
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
-      'The Ember Skyline',
-    );
+    for (const scene of scenes) {
+      fireEvent.click(
+        screen.getByRole('button', { name: `${scene.chapter}: ${scene.title}` }),
+      );
+      expect(sceneTitle()).toHaveTextContent(scene.title);
+    }
+  });
+
+  it('stops at the last ready scene instead of opening a pending chapter', () => {
+    begin();
+    fireEvent.click(screen.getByRole('button', { name: /Chapter Seven/ }));
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(sceneTitle()).toHaveTextContent('The City Under Pressure');
+    expect(screen.getByRole('button', { name: 'Next scene' })).toBeDisabled();
+  });
+
+  it('shows pending chapters as disabled and clearly marked', () => {
+    begin();
+    for (const item of pendingChapters) {
+      const button = screen.getByRole('button', {
+        name: `${item.chapter}: ${item.title} (artwork pending)`,
+      });
+      expect(button).toBeDisabled();
+    }
   });
 
   it('opens a hotspot and closes it with Escape', () => {
     begin();
-    fireEvent.click(screen.getByRole('button', { name: 'The lantern row' }));
+    fireEvent.click(screen.getByRole('button', { name: 'The skyline tower' }));
     expect(screen.getByRole('region', { name: 'Scene detail' })).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(
       screen.queryByRole('region', { name: 'Scene detail' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('shows a clear message and a placeholder when an image fails to load', () => {
+    begin();
+    fireEvent.error(screen.getByRole('img', { name: /river quay/ }));
+    expect(screen.getByRole('alert')).toHaveTextContent('could not be loaded');
   });
 
   it('shows an error message when there are no scenes', () => {

@@ -1,25 +1,40 @@
 'use client';
 
 import gsap from 'gsap';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import type {
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
 } from 'react';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
-import { cameraFor, OVERVIEW, viewRectFor, type ViewRect } from '@/lib/camera';
+import { bestSource, smallestSource } from '@/lib/artwork';
+import {
+  cameraFor,
+  coverSize,
+  hotspotVisible,
+  overviewFor,
+  viewRectFor,
+  type ViewRect,
+} from '@/lib/camera';
 import { initNav, navReducer } from '@/lib/navigation';
-import type { Scene } from '@/lib/sceneSchema';
+import type { PendingChapter, Scene } from '@/lib/sceneSchema';
 import { siteConfig } from '@/lib/siteConfig';
 import { detectSwipe } from '@/lib/swipe';
 import { Artwork } from './Artwork';
 
 const FULL_VIEW: ViewRect = { left: 0, top: 0, width: 1, height: 1 };
 
-export function Experience({ scenes }: { scenes: Scene[] }) {
+interface ExperienceProps {
+  scenes: Scene[];
+  /** Chapters without final artwork. They are shown as clearly marked, disabled items. */
+  pending?: PendingChapter[];
+}
+
+export function Experience({ scenes, pending = [] }: ExperienceProps) {
   const [nav, dispatch] = useReducer(navReducer, scenes.length, initNav);
   const reduced = usePrefersReducedMotion();
   const [view, setView] = useState<ViewRect>(FULL_VIEW);
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
   const introRef = useRef<HTMLDivElement>(null);
   const beginRef = useRef<HTMLButtonElement>(null);
@@ -30,6 +45,7 @@ export function Experience({ scenes }: { scenes: Scene[] }) {
   const panelHeadingRef = useRef<HTMLHeadingElement>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const lastCameraRef = useRef<{ sceneId: string; w: number; h: number } | null>(null);
 
   const scene = scenes[nav.sceneIndex];
   const hotspot = scene?.hotspots.find((item) => item.id === nav.hotspotId) ?? null;
@@ -52,18 +68,37 @@ export function Experience({ scenes }: { scenes: Scene[] }) {
     return () => ctx.revert();
   }, [nav.started, reduced]);
 
-  // Scene entrance: fade up from black and reveal the caption line by line.
+  // Measure the screen. Everything about cropping and zoom depends on its size.
   useEffect(() => {
+    const stage = stageRef.current;
+    if (!nav.started || !stage) return;
+    const measure = () => {
+      const rect = stage.getBoundingClientRect();
+      setSize((prev) =>
+        prev && prev.w === rect.width && prev.h === rect.height
+          ? prev
+          : { w: rect.width, h: rect.height },
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [nav.started]);
+
+  // Scene entrance: fade up from black and reveal the caption line by line.
+  // A layout effect runs before the browser paints, so the new scene never flashes.
+  useLayoutEffect(() => {
     if (!nav.started) return;
-    const world = worldRef.current;
     const veil = veilRef.current;
     const caption = captionRef.current;
-    if (!world || !veil || !caption) return;
+    if (!veil || !caption || reduced) return;
 
     const ctx = gsap.context(() => {
-      gsap.set(world, { x: OVERVIEW.x, y: OVERVIEW.y, scale: OVERVIEW.scale });
-      world.style.setProperty('--zoom', '1');
-      if (reduced) return;
       gsap
         .timeline()
         .set(veil, { opacity: 1 })
@@ -77,61 +112,68 @@ export function Experience({ scenes }: { scenes: Scene[] }) {
     return () => ctx.revert();
   }, [nav.started, nav.sceneIndex, reduced]);
 
-  // Camera: move toward the focused hotspot, or back to the overview.
+  // Camera: glide to the focused hotspot, or sit at the resting position.
+  // Scene changes and screen resizes snap instantly instead of gliding.
   useEffect(() => {
-    const stage = stageRef.current;
     const world = worldRef.current;
-    if (!nav.started || !stage || !world) return;
+    if (!nav.started || !world || !size || size.w <= 0 || size.h <= 0 || !scene) return;
+    const { w, h } = size;
 
-    const targetFor = () => {
-      const { width, height } = stage.getBoundingClientRect();
-      const target = hotspot
-        ? cameraFor(hotspot.x, hotspot.y, hotspot.zoom, width, height)
-        : OVERVIEW;
-      return { target, width, height };
-    };
+    const target = hotspot
+      ? cameraFor(hotspot.x, hotspot.y, hotspot.zoom, w, h)
+      : overviewFor(w, h, scene.focus);
+    setView(viewRectFor(target, w, h));
 
-    const { target, width, height } = targetFor();
-    setView(viewRectFor(target, width, height));
+    const last = lastCameraRef.current;
+    const snap =
+      reduced || !last || last.sceneId !== scene.id || last.w !== w || last.h !== h;
+    lastCameraRef.current = { sceneId: scene.id, w, h };
+
+    // The CSS variable lets hotspot buttons cancel the zoom and keep their size.
+    if (snap) {
+      gsap.set(world, { x: target.x, y: target.y, scale: target.scale });
+      world.style.setProperty('--zoom', String(target.scale));
+      return;
+    }
 
     const tween = gsap.to(world, {
       x: target.x,
       y: target.y,
       scale: target.scale,
-      duration: reduced ? 0 : 1.6,
+      duration: 1.6,
       ease: 'power3.inOut',
       overwrite: 'auto',
-      // The CSS variable lets hotspot buttons cancel the zoom and keep their size.
       onUpdate: () => {
         world.style.setProperty('--zoom', String(gsap.getProperty(world, 'scale')));
       },
     });
 
     // A short blur while the camera travels gives the move some weight.
-    let blur: gsap.core.Tween | undefined;
-    if (!reduced && hotspot) {
-      blur = gsap.fromTo(
-        world,
-        { filter: 'blur(5px)' },
-        { filter: 'blur(0px)', duration: 1.2, ease: 'power2.out' },
-      );
-    }
-
-    // After a resize the old pixel values are wrong, so snap to the new ones.
-    const onResize = () => {
-      const next = targetFor();
-      gsap.set(world, { x: next.target.x, y: next.target.y, scale: next.target.scale });
-      world.style.setProperty('--zoom', String(next.target.scale));
-      setView(viewRectFor(next.target, next.width, next.height));
-    };
-    window.addEventListener('resize', onResize);
+    const blur = hotspot
+      ? gsap.fromTo(
+          world,
+          { filter: 'blur(5px)' },
+          { filter: 'blur(0px)', duration: 1.2, ease: 'power2.out' },
+        )
+      : undefined;
 
     return () => {
-      window.removeEventListener('resize', onResize);
       tween.kill();
       blur?.kill();
     };
-  }, [nav.started, nav.sceneIndex, hotspot, reduced]);
+  }, [nav.started, scene, hotspot, reduced, size]);
+
+  // Warm the cache with the neighbouring scenes so changing scene feels instant.
+  useEffect(() => {
+    if (!nav.started || !size) return;
+    const dpr = window.devicePixelRatio || 1;
+    const needed = coverSize(size.w, size.h).worldW * dpr;
+    for (const index of [nav.sceneIndex + 1, nav.sceneIndex - 1]) {
+      const neighbour = scenes[index];
+      const src = neighbour && bestSource(neighbour.artwork, needed);
+      if (src) new Image().src = src;
+    }
+  }, [nav.started, nav.sceneIndex, scenes, size]);
 
   // Keep keyboard focus sensible when the detail panel opens and closes.
   useEffect(() => {
@@ -195,8 +237,13 @@ export function Experience({ scenes }: { scenes: Scene[] }) {
         >
           Begin the journey
         </button>
+        {pending.length > 0 && (
+          <p data-reveal className="credit">
+            {pending.map((item) => item.chapter).join(' and ')} are still in preparation.
+          </p>
+        )}
         <p data-reveal className="credit">
-          Created by{' '}
+          Historical-inspired original artwork, not an exact reconstruction. Created by{' '}
           <a href={siteConfig.creator.github} rel="noopener noreferrer">
             {siteConfig.creator.name}
           </a>
@@ -204,6 +251,30 @@ export function Experience({ scenes }: { scenes: Scene[] }) {
       </main>
     );
   }
+
+  // World = the artwork layer, sized like "object-fit: cover" so it is never stretched.
+  const gradient = `linear-gradient(160deg, ${scene.artwork.palette[0]}, ${scene.artwork.palette[1]})`;
+  const world = size && size.w > 0 && size.h > 0 ? coverSize(size.w, size.h) : null;
+  const worldStyle = world
+    ? { width: world.worldW, height: world.worldH, background: gradient }
+    : { background: gradient };
+
+  // On screens narrower than 16:9 some hotspots sit off-screen, so offer a list as well.
+  const showPoi =
+    size !== null &&
+    size.w > 0 &&
+    size.h > 0 &&
+    scene.hotspots.some(
+      (item) =>
+        !hotspotVisible(item, size.w, size.h, overviewFor(size.w, size.h, scene.focus)),
+    );
+
+  const minimapImage = smallestSource(scene.artwork);
+
+  const openHotspot = (id: string, trigger: HTMLElement) => {
+    lastTriggerRef.current = trigger;
+    dispatch({ type: 'focusHotspot', id });
+  };
 
   const onPointerDown = (event: ReactPointerEvent) => {
     swipeStartRef.current = { x: event.clientX, y: event.clientY };
@@ -226,6 +297,7 @@ export function Experience({ scenes }: { scenes: Scene[] }) {
       className="stage"
       ref={stageRef}
       data-hotspot={hotspot ? 'open' : 'none'}
+      data-poi={showPoi ? 'on' : 'off'}
     >
       <h1 className="sr-only">{siteConfig.name}</h1>
       <p className="sr-only" aria-live="polite">
@@ -238,7 +310,7 @@ export function Experience({ scenes }: { scenes: Scene[] }) {
         onPointerUp={onPointerUp}
         onPointerCancel={() => (swipeStartRef.current = null)}
       >
-        <div className="world" ref={worldRef}>
+        <div className="world" ref={worldRef} style={worldStyle}>
           <Artwork key={scene.id} scene={scene} />
           {scene.hotspots.map((item) => (
             <button
@@ -248,10 +320,7 @@ export function Experience({ scenes }: { scenes: Scene[] }) {
               style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%` }}
               aria-label={item.label}
               aria-expanded={nav.hotspotId === item.id}
-              onClick={(event) => {
-                lastTriggerRef.current = event.currentTarget;
-                dispatch({ type: 'focusHotspot', id: item.id });
-              }}
+              onClick={(event) => openHotspot(item.id, event.currentTarget)}
             >
               <span className="hotspot-dot" aria-hidden="true" />
             </button>
@@ -262,7 +331,15 @@ export function Experience({ scenes }: { scenes: Scene[] }) {
         <div className="veil" ref={veilRef} aria-hidden="true" />
       </div>
 
-      <div className="minimap" aria-hidden="true">
+      <div
+        className="minimap"
+        aria-hidden="true"
+        style={
+          minimapImage
+            ? { backgroundImage: `url(${minimapImage})` }
+            : { background: gradient }
+        }
+      >
         <div
           className="minimap-view"
           style={{
@@ -292,9 +369,26 @@ export function Experience({ scenes }: { scenes: Scene[] }) {
         </section>
       )}
 
+      {showPoi && (
+        <ul className="poi" aria-label="Points of interest">
+          {scene.hotspots.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                aria-pressed={nav.hotspotId === item.id}
+                onClick={(event) => openHotspot(item.id, event.currentTarget)}
+              >
+                {item.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <nav className="chapters-nav" aria-label="Chapters">
         <button
           type="button"
+          className="step"
           onClick={() => dispatch({ type: 'prev' })}
           disabled={nav.sceneIndex === 0}
           aria-label="Previous scene"
@@ -305,14 +399,29 @@ export function Experience({ scenes }: { scenes: Scene[] }) {
           <button
             key={item.id}
             type="button"
+            aria-label={`${item.chapter}: ${item.title}`}
+            title={`${item.chapter}: ${item.title}`}
             aria-current={index === nav.sceneIndex ? 'true' : undefined}
             onClick={() => dispatch({ type: 'goTo', index })}
           >
-            {item.chapter}
+            {index + 1}
+          </button>
+        ))}
+        {pending.map((item, index) => (
+          <button
+            key={item.id}
+            type="button"
+            className="pending"
+            disabled
+            aria-label={`${item.chapter}: ${item.title} (artwork pending)`}
+            title={`${item.chapter}: ${item.title} — artwork pending`}
+          >
+            {scenes.length + index + 1}
           </button>
         ))}
         <button
           type="button"
+          className="step"
           onClick={() => dispatch({ type: 'next' })}
           disabled={nav.sceneIndex === scenes.length - 1}
           aria-label="Next scene"
@@ -322,7 +431,7 @@ export function Experience({ scenes }: { scenes: Scene[] }) {
       </nav>
 
       <p className="credit credit-corner">
-        Created by{' '}
+        Historical-inspired artwork by{' '}
         <a href={siteConfig.creator.github} rel="noopener noreferrer">
           {siteConfig.creator.name}
         </a>

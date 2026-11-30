@@ -86,15 +86,18 @@ button {
 
 .credit {
   margin: 0;
+  max-width: 34rem;
   font-size: 0.9rem;
   color: var(--muted);
 }
 
-/* Stage */
+/* Stage. "clip" stops the browser from scrolling the stage when an
+   off-screen hotspot receives keyboard focus; "hidden" is the fallback. */
 .stage {
   position: fixed;
   inset: 0;
   overflow: hidden;
+  overflow: clip;
   background: var(--ink);
 }
 
@@ -102,23 +105,42 @@ button {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  overflow: clip;
   /* Lets vertical page gestures through while we handle horizontal swipes. */
   touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
+/* The artwork layer. JavaScript gives it a "cover" size (16:9, never stretched);
+   until then it simply fills the screen. */
 .world {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
   transform-origin: 0 0;
   --zoom: 1;
   will-change: transform;
 }
 
 .artwork {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
   object-fit: cover;
+}
+
+img.artwork {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+img.artwork[data-ready='true'] {
+  opacity: 1;
 }
 
 .artwork-message {
@@ -133,13 +155,40 @@ button {
   font-size: 0.9rem;
 }
 
+/* The loading indicator is drawn with CSS only. */
+.artwork-loading {
+  top: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+}
+
+.spinner {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid #ffffff44;
+  border-top-color: var(--gilt);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Darkens the edges so text and controls stay readable over bright artwork. */
 .shade {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(to top, #0e1118e6 0%, #0e111800 55%),
-    radial-gradient(ellipse at center, transparent 55%, #0e111880 100%);
+    linear-gradient(to top, #0a0c12f0 0%, #0a0c12b3 22%, #0a0c1233 48%, #0a0c1200 62%),
+    linear-gradient(to right, #0a0c128c 0%, #0a0c1200 50%),
+    radial-gradient(ellipse at center, transparent 60%, #0a0c1266 100%);
 }
 
 .frame {
@@ -191,26 +240,37 @@ button {
   position: absolute;
   top: clamp(1rem, 3vw, 2rem);
   right: clamp(1rem, 3vw, 2rem);
-  width: clamp(72px, 14vw, 140px);
+  width: clamp(88px, 14vw, 160px);
   aspect-ratio: 16 / 9;
   border: 1px solid #c9a45c99;
-  background: #0e1118b3;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 2px 12px #000a;
   pointer-events: none;
+}
+
+.minimap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #0e111866;
 }
 
 .minimap-view {
   position: absolute;
+  z-index: 1;
   border: 2px solid var(--gilt);
-  background: #c9a45c33;
+  background: #c9a45c26;
   transition: all 1.2s ease;
 }
 
 .caption {
   position: absolute;
   left: clamp(1.25rem, 5vw, 4rem);
-  bottom: 6rem;
+  bottom: 5.5rem;
   max-width: min(34rem, calc(100% - 2.5rem));
   pointer-events: none;
+  text-shadow: 0 1px 12px #000c;
 }
 
 .caption h2 {
@@ -239,7 +299,7 @@ button {
   transform: translateY(-50%);
   width: min(22rem, calc(100% - 2.5rem));
   padding: 1.25rem 1.5rem;
-  background: #0e1118ee;
+  background: #0e1118f2;
   border: 1px solid #c9a45c88;
 }
 
@@ -254,12 +314,43 @@ button {
 }
 
 .panel button,
-.chapters-nav button {
+.chapters-nav button,
+.poi button {
   padding: 0.5rem 1rem;
   min-height: 44px;
-  background: #0e1118cc;
+  background: #0e1118d9;
   border: 1px solid #c9a45c88;
   border-radius: 999px;
+}
+
+/* List of hotspots, shown only when some hotspots are off-screen. */
+.poi {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0 1rem;
+  list-style: none;
+}
+
+.poi button {
+  min-height: 40px;
+  padding: 0.3rem 0.9rem;
+  font-size: 0.9rem;
+}
+
+.poi button[aria-pressed='true'] {
+  background: var(--gilt);
+  color: var(--ink);
+}
+
+.stage[data-poi='on'] .caption {
+  bottom: 8.5rem;
 }
 
 .chapters-nav {
@@ -270,8 +361,13 @@ button {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
   padding: 0 1rem;
+}
+
+.chapters-nav button {
+  min-width: 44px;
+  padding: 0.5rem;
 }
 
 .chapters-nav button[aria-current='true'] {
@@ -284,29 +380,60 @@ button {
   cursor: default;
 }
 
+/* Chapters without final artwork: dashed and disabled. */
+.chapters-nav .pending {
+  border-style: dashed;
+}
+
 .credit-corner {
   position: absolute;
   right: clamp(1.25rem, 5vw, 4rem);
   bottom: 0.4rem;
+  max-width: none;
   font-size: 0.75rem;
+  text-shadow: 0 1px 6px #000;
 }
 
-/* Phones: the detail panel becomes a bottom sheet and the caption shrinks. */
+/* Tablets and phones. */
+@media (max-width: 900px) {
+  .caption {
+    bottom: 5.25rem;
+  }
+}
+
 @media (max-width: 640px) {
   .panel {
     top: auto;
     right: 1rem;
     left: 1rem;
-    bottom: 6rem;
+    bottom: 8.5rem;
     width: auto;
     transform: none;
   }
 
-  .caption {
-    bottom: 7.5rem;
+  .caption h2 {
+    font-size: clamp(1.75rem, 8vw, 2.5rem);
   }
 
   .credit-corner {
+    display: none;
+  }
+}
+
+/* Very small phones: smaller buttons so all nine chapters fit on one row. */
+@media (max-width: 480px) {
+  .chapters-nav {
+    gap: 0.25rem;
+    padding: 0 0.5rem;
+  }
+
+  .chapters-nav button {
+    min-width: 34px;
+    min-height: 36px;
+    padding: 0.2rem;
+  }
+
+  .chapters-nav .step {
     display: none;
   }
 }
