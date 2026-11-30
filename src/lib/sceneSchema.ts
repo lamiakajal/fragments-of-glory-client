@@ -4,6 +4,14 @@ import { z } from 'zod';
 // so hotspots keep working when the final artwork has a different resolution.
 const fraction = z.number().min(0).max(1);
 
+// Artwork may now arrive from the server, so only site paths and https URLs
+// are accepted. This blocks other schemes such as javascript: links.
+const artworkSrc = z
+  .string()
+  .refine((v) => (v.startsWith('/') && !v.startsWith('//')) || v.startsWith('https://'), {
+    message: 'Artwork src must be a site path or an https URL',
+  });
+
 export const hotspotSchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
@@ -21,7 +29,7 @@ export const sceneSchema = z.object({
   artwork: z.object({
     // 'placeholder' artwork is generated from the palette until final art exists.
     kind: z.enum(['placeholder', 'image']),
-    src: z.string().optional(),
+    src: artworkSrc.optional(),
     alt: z.string().min(1),
     palette: z.tuple([z.string(), z.string(), z.string()]),
   }),
