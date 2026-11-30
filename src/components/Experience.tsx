@@ -179,7 +179,9 @@ export function Experience({ scenes }: { scenes: Scene[] }) {
 
   if (!nav.started) {
     return (
-      <main className="intro" ref={introRef}>
+      // The key forces React to build a fresh element. Without it React would reuse
+      // this node for the stage and keep the opacity: 0 that GSAP left behind.
+      <main key="intro" className="intro" ref={introRef}>
         <h1 data-reveal>{siteConfig.name}</h1>
         <p data-reveal className="lede">
           {siteConfig.description}
@@ -219,7 +221,12 @@ export function Experience({ scenes }: { scenes: Scene[] }) {
   };
 
   return (
-    <main className="stage" ref={stageRef} data-hotspot={hotspot ? 'open' : 'none'}>
+    <main
+      key="stage"
+      className="stage"
+      ref={stageRef}
+      data-hotspot={hotspot ? 'open' : 'none'}
+    >
       <h1 className="sr-only">{siteConfig.name}</h1>
       <p className="sr-only" aria-live="polite">
         {scene.chapter}: {scene.title}
