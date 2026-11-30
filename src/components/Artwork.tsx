@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { buildSrcSet } from '@/lib/artwork';
 import type { Scene } from '@/lib/sceneSchema';
 
 function PlaceholderArt({ scene }: { scene: Scene }) {
@@ -30,27 +31,10 @@ function PlaceholderArt({ scene }: { scene: Scene }) {
       <circle cx="1100" cy="520" r="320" fill={`url(#${glow})`} />
       <circle cx="1100" cy="520" r="70" fill={light} />
       <path
-        d="M0 640 L240 560 L520 620 L820 540 L1160 610 L1600 520 V900 H0Z"
-        fill="#000"
-        opacity="0.28"
-      />
-      <path
         d="M0 740 L300 690 L700 730 L1100 680 L1600 730 V900 H0Z"
         fill="#000"
         opacity="0.42"
       />
-      {Array.from({ length: 8 }, (_, i) => (
-        <rect
-          key={i}
-          x={120 + i * 190}
-          y={300 + (i % 3) * 40}
-          width="44"
-          height="420"
-          fill="#000"
-          opacity="0.3"
-        />
-      ))}
-      <path d="M0 820 L400 790 L900 830 L1600 800 V900 H0Z" fill="#000" opacity="0.6" />
       <text
         x="1560"
         y="866"
@@ -67,14 +51,22 @@ function PlaceholderArt({ scene }: { scene: Scene }) {
 }
 
 /**
- * Shows final artwork when a scene has an image, otherwise generated
- * placeholder art. Image loading and failure are both handled visibly.
+ * Shows the scene image with a loading indicator and a clear fallback.
+ * The spinner is plain CSS, not an image.
  */
 export function Artwork({ scene }: { scene: Scene }) {
-  const hasImage = scene.artwork.kind === 'image' && Boolean(scene.artwork.src);
+  const art = scene.artwork;
+  const hasImage = art.kind === 'image' && Boolean(art.src);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
     hasImage ? 'loading' : 'ready',
   );
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  // A cached image can finish loading before React attaches onLoad, so check once.
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) setStatus('ready');
+  }, []);
 
   if (!hasImage || status === 'error') {
     return (
@@ -91,18 +83,26 @@ export function Artwork({ scene }: { scene: Scene }) {
 
   return (
     <>
-      {/* eslint-disable-next-line @next/next/no-img-element -- full-bleed artwork is animated, so a plain img keeps the camera maths simple */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- the camera animates this element, so a plain img with srcset is simpler than next/image */}
       <img
-        src={scene.artwork.src}
-        alt={scene.artwork.alt}
+        ref={imgRef}
+        src={art.src}
+        srcSet={buildSrcSet(art)}
+        // The artwork is scaled to cover the screen, so it can be wider than the viewport.
+        sizes="max(100vw, 177.78vh)"
+        alt={art.alt}
         className="artwork"
+        data-ready={status === 'ready'}
+        decoding="async"
+        draggable={false}
         onLoad={() => setStatus('ready')}
         onError={() => setStatus('error')}
       />
       {status === 'loading' && (
-        <p role="status" className="artwork-message">
-          Loading artwork…
-        </p>
+        <div role="status" className="artwork-message artwork-loading">
+          <span className="spinner" aria-hidden="true" />
+          <span>Loading artwork…</span>
+        </div>
       )}
     </>
   );

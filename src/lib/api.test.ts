@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { scenes as localScenes } from '@/data/scenes';
+import { pendingChapters, scenes as localScenes } from '@/data/scenes';
 import { loadScenes } from './api';
 
 const BASE = 'http://api.test';
@@ -33,13 +33,18 @@ describe('loadScenes', () => {
     const result = await loadScenes({ baseUrl: `${BASE}/`, fetchImpl });
     expect(result.source).toBe('api');
     expect(result.scenes[0]?.title).toBe('From the server');
+    expect(result.pending).toEqual([]);
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(`${BASE}/api/v1/scenes`);
   });
 
   it('falls back to local scenes when the data is invalid', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(okResponse({ data: [{ id: '' }] }));
     const result = await loadScenes({ baseUrl: BASE, fetchImpl });
-    expect(result).toEqual({ scenes: localScenes, source: 'local' });
+    expect(result).toEqual({
+      scenes: localScenes,
+      pending: pendingChapters,
+      source: 'local',
+    });
   });
 
   it('falls back when the server answers with an error status', async () => {

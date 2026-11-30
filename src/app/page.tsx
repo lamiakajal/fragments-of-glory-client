@@ -6,6 +6,6 @@ export const revalidate = 60;
 
 export default async function HomePage() {
   // Falls back to local scenes, so the page works even if the server is down.
-  const { scenes } = await loadScenes();
-  return <Experience scenes={scenes} />;
+  const { scenes, pending } = await loadScenes();
+  return <Experience scenes={scenes} pending={pending} />;
 }
