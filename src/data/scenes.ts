@@ -19,6 +19,7 @@ import {
 const rawScenes = [
   {
     id: 'river-city',
+    chapterNumber: 1,
     chapter: 'Chapter One',
     title: 'The River City',
     summary:
@@ -75,6 +76,7 @@ const rawScenes = [
   },
   {
     id: 'hammurabi-court',
+    chapterNumber: 2,
     chapter: 'Chapter Two',
     title: 'The Court of Hammurabi',
     summary:
@@ -131,6 +133,7 @@ const rawScenes = [
   },
   {
     id: 'scribes-stars',
+    chapterNumber: 3,
     chapter: 'Chapter Three',
     title: 'Scribes Beneath the Stars',
     summary:
@@ -187,6 +190,7 @@ const rawScenes = [
   },
   {
     id: 'revival-city',
+    chapterNumber: 4,
     chapter: 'Chapter Four',
     title: 'The City Reborn',
     summary:
@@ -242,6 +246,7 @@ const rawScenes = [
   },
   {
     id: 'ishtar-gate',
+    chapterNumber: 5,
     chapter: 'Chapter Five',
     title: 'The Ishtar Gate',
     summary:
@@ -298,6 +303,7 @@ const rawScenes = [
   },
   {
     id: 'royal-gardens',
+    chapterNumber: 6,
     chapter: 'Chapter Six',
     title: 'The Royal Gardens',
     summary:
@@ -353,6 +359,7 @@ const rawScenes = [
   },
   {
     id: 'city-walls-pressure',
+    chapterNumber: 7,
     chapter: 'Chapter Seven',
     title: 'The City Under Pressure',
     summary:
@@ -407,20 +414,63 @@ const rawScenes = [
       },
     ],
   },
+  {
+    id: 'ruins-legacy',
+    chapterNumber: 9,
+    chapter: 'Chapter Nine',
+    title: 'Ruins, Memory, and Legacy',
+    summary:
+      'After its fall, Babylon slowly faded into mounds of brick and sand, yet its writing, learning and stories were remembered for thousands of years.',
+    artwork: {
+      kind: 'image',
+      src: '/art/fragments-of-glory-babylon-09-ruins-legacy.webp',
+      sources: [
+        { src: '/art/fragments-of-glory-babylon-09-ruins-legacy-1408.webp', width: 1408 },
+        { src: '/art/fragments-of-glory-babylon-09-ruins-legacy.webp', width: 2816 },
+      ],
+      alt: 'Golden-hour view over a quiet desert plain of eroded mud-brick ruins, with a cobalt-blue glazed brick wall and a cracked clay tablet in the foreground and a distant lone traveller.',
+      palette: ['#4a3426', '#d98a3d', '#f0c27a'],
+    },
+    focus: { x: 0.65, y: 0.5 },
+    hotspots: [
+      {
+        id: 'glazed-wall',
+        label: 'The glazed wall',
+        description:
+          'Glazed brick was used for the grandest gates and walls. Fragments of it survive in excavations and museums today.',
+        x: 0.84,
+        y: 0.4,
+        zoom: 2.4,
+      },
+      {
+        id: 'clay-tablet',
+        label: 'The clay tablet',
+        description:
+          'Thousands of cuneiform tablets survive. They are our main source for Babylonian history, law and science.',
+        x: 0.64,
+        y: 0.88,
+        zoom: 2.6,
+      },
+      {
+        id: 'eroded-mounds',
+        label: 'The eroded mounds',
+        description:
+          "Babylon's ruins lie in what is now Iraq, and the site is listed as a UNESCO World Heritage Site.",
+        x: 0.57,
+        y: 0.49,
+        zoom: 2.6,
+      },
+    ],
+  },
 ] satisfies unknown[];
 
 /** Chapters that exist in the story but do not have final artwork yet. */
 const rawPending = [
   {
     id: 'political-transition',
+    chapterNumber: 8,
     chapter: 'Chapter Eight',
     title: 'Political Transition and Fall',
-    note: 'Artwork pending. This chapter will be added when its final scene is ready.',
-  },
-  {
-    id: 'legacy-ruins',
-    chapter: 'Chapter Nine',
-    title: 'Ruins, Memory, and Legacy',
     note: 'Artwork pending. This chapter will be added when its final scene is ready.',
   },
 ] satisfies unknown[];

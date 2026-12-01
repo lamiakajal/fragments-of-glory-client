@@ -44,7 +44,7 @@ describe('Experience', () => {
     expect(sceneTitle()).toHaveTextContent('The River City');
   });
 
-  it('can reach all seven scenes from the chapter buttons', () => {
+  it('can reach every ready scene from the chapter buttons', () => {
     begin();
     for (const scene of scenes) {
       fireEvent.click(
@@ -56,9 +56,9 @@ describe('Experience', () => {
 
   it('stops at the last ready scene instead of opening a pending chapter', () => {
     begin();
-    fireEvent.click(screen.getByRole('button', { name: /Chapter Seven/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Chapter Nine/ }));
     fireEvent.keyDown(window, { key: 'ArrowRight' });
-    expect(sceneTitle()).toHaveTextContent('The City Under Pressure');
+    expect(sceneTitle()).toHaveTextContent('Ruins, Memory, and Legacy');
     expect(screen.getByRole('button', { name: 'Next scene' })).toBeDisabled();
   });
 

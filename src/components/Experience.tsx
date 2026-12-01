@@ -340,7 +340,8 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
         </button>
         {pending.length > 0 && (
           <p data-reveal className="credit">
-            {pending.map((item) => item.chapter).join(' and ')} are still in preparation.
+            {pending.map((item) => item.chapter).join(' and ')}{' '}
+            {pending.length === 1 ? 'is' : 'are'} still in preparation.
           </p>
         )}
         <p data-reveal className="credit">
@@ -369,6 +370,21 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
       (item) =>
         !hotspotVisible(item, size.w, size.h, overviewFor(size.w, size.h, scene.focus)),
     );
+
+  // Ready and pending chapters in story order. Pending ones cannot be opened.
+  const chapterButtons = [
+    ...scenes.map((item, index) => ({
+      kind: 'scene' as const,
+      order: item.chapterNumber,
+      scene: item,
+      index,
+    })),
+    ...pending.map((item) => ({
+      kind: 'pending' as const,
+      order: item.chapterNumber,
+      chapter: item,
+    })),
+  ].sort((a, b) => a.order - b.order);
 
   const minimapImage = smallestSource(scene.artwork);
 
@@ -529,30 +545,31 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
         >
           ‹
         </button>
-        {scenes.map((item, index) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-label={`${item.chapter}: ${item.title}`}
-            title={`${item.chapter}: ${item.title}`}
-            aria-current={index === nav.sceneIndex ? 'true' : undefined}
-            onClick={() => dispatch({ type: 'goTo', index })}
-          >
-            {index + 1}
-          </button>
-        ))}
-        {pending.map((item, index) => (
-          <button
-            key={item.id}
-            type="button"
-            className="pending"
-            disabled
-            aria-label={`${item.chapter}: ${item.title} (artwork pending)`}
-            title={`${item.chapter}: ${item.title} — artwork pending`}
-          >
-            {scenes.length + index + 1}
-          </button>
-        ))}
+        {chapterButtons.map((entry) =>
+          entry.kind === 'scene' ? (
+            <button
+              key={entry.scene.id}
+              type="button"
+              aria-label={`${entry.scene.chapter}: ${entry.scene.title}`}
+              title={`${entry.scene.chapter}: ${entry.scene.title}`}
+              aria-current={entry.index === nav.sceneIndex ? 'true' : undefined}
+              onClick={() => dispatch({ type: 'goTo', index: entry.index })}
+            >
+              {entry.scene.chapterNumber}
+            </button>
+          ) : (
+            <button
+              key={entry.chapter.id}
+              type="button"
+              className="pending"
+              disabled
+              aria-label={`${entry.chapter.chapter}: ${entry.chapter.title} (artwork pending)`}
+              title={`${entry.chapter.chapter}: ${entry.chapter.title} — artwork pending`}
+            >
+              {entry.chapter.chapterNumber}
+            </button>
+          ),
+        )}
         <button
           type="button"
           className="step"
