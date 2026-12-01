@@ -46,6 +46,7 @@ button {
 
 /* Intro */
 .intro {
+  position: relative;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
@@ -54,7 +55,61 @@ button {
   gap: 1.5rem;
   padding: 2rem 1.25rem;
   text-align: center;
+  overflow: hidden;
   background: radial-gradient(ellipse at 50% 30%, #2a3350 0%, var(--ink) 70%);
+}
+
+.intro-gallery {
+  position: absolute;
+  inset: 7vh 7vw 10vh;
+  overflow: hidden;
+  border: 10px solid #70562d;
+  box-shadow:
+    0 0 0 2px #d6b56b,
+    0 28px 80px #000b,
+    inset 0 0 70px #0008;
+  transform: perspective(1200px) rotateX(2deg);
+}
+.intro-gallery img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.8) brightness(0.58) contrast(1.1);
+  transform: scale(1.06);
+}
+.intro-gallery-glass {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    #fff2 0%,
+    transparent 20%,
+    transparent 70%,
+    #0006 100%
+  );
+  mix-blend-mode: screen;
+}
+.intro-clouds {
+  position: absolute;
+  inset: 0;
+  opacity: 0.36;
+  background:
+    radial-gradient(ellipse at 25% 24%, #8792ad55 0 11%, transparent 34%),
+    radial-gradient(ellipse at 76% 18%, #4a526c66 0 13%, transparent 36%);
+  filter: blur(24px);
+  animation: cloud-drift 24s ease-in-out infinite alternate;
+}
+@keyframes cloud-drift {
+  to {
+    transform: translate3d(-3%, 2%, 0) scale(1.08);
+  }
+}
+.intro-copy {
+  position: relative;
+  z-index: 1;
+  width: min(42rem, 100%);
+  padding: 2rem;
+  text-shadow: 0 3px 28px #000;
 }
 
 .intro h1 {
@@ -268,7 +323,8 @@ img.artwork[data-ready='true'] {
 .veil {
   position: absolute;
   inset: 0;
-  background: #000;
+  background: linear-gradient(115deg, #08121ee8 0%, #c68f4355 46%, #05070ce8 100%);
+  mix-blend-mode: multiply;
   opacity: 0;
   pointer-events: none;
 }
@@ -433,8 +489,37 @@ img.artwork[data-ready='true'] {
 }
 
 .chapters-nav button {
-  min-width: 44px;
-  padding: 0.5rem;
+  position: relative;
+  min-width: 58px;
+  min-height: 48px;
+  padding: 0.25rem;
+  overflow: hidden;
+}
+.chapter-thumb {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  opacity: 0.58;
+  transition:
+    transform 0.35s ease,
+    opacity 0.35s ease;
+}
+.chapter-number {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  margin: auto;
+  border-radius: 50%;
+  background: #0e1118bb;
+}
+.chapters-nav button:hover .chapter-thumb,
+.chapters-nav button[aria-current='true'] .chapter-thumb {
+  opacity: 0.9;
+  transform: scale(1.12);
 }
 
 .chapters-nav button[aria-current='true'] {
@@ -469,6 +554,14 @@ img.artwork[data-ready='true'] {
 }
 
 @media (max-width: 640px) {
+  .intro-gallery {
+    inset: 8vh 1rem 34vh;
+    border-width: 5px;
+  }
+  .intro-copy {
+    margin-top: 34vh;
+    padding: 1rem;
+  }
   .panel {
     top: auto;
     right: 1rem;
@@ -495,9 +588,16 @@ img.artwork[data-ready='true'] {
   }
 
   .chapters-nav button {
-    min-width: 34px;
-    min-height: 36px;
+    min-width: 38px;
+    min-height: 38px;
     padding: 0.2rem;
+  }
+  .chapter-thumb {
+    opacity: 0.38;
+  }
+  .chapter-number {
+    width: 1.35rem;
+    height: 1.35rem;
   }
 
   .chapters-nav .step {
