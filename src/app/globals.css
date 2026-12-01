@@ -161,8 +161,8 @@ button {
   inset: 0;
   overflow: hidden;
   overflow: clip;
-  /* Lets vertical page gestures through while we handle horizontal swipes. */
-  touch-action: pan-y;
+  /* The fixed viewer owns wheel, drag, swipe and pinch gestures. */
+  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }

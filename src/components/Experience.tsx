@@ -66,6 +66,8 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
   const dragRef = useRef<{ x: number; y: number; worldX: number; worldY: number } | null>(
     null,
   );
+  const wheelAccumulatorRef = useRef(0);
+  const wheelResetTimerRef = useRef<number | null>(null);
   const lastCameraRef = useRef<{ sceneId: string; w: number; h: number } | null>(null);
 
   const scene = scenes[nav.sceneIndex];
@@ -454,8 +456,29 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
   };
   const onWheel = (event: ReactWheelEvent) => {
     const world = worldRef.current;
-    if (!world || !size || hotspot) return;
+    if (!world || !size) return;
     event.preventDefault();
+
+    // Normal wheel/trackpad scrolling is the story scrubber: one deliberate
+    // scroll gesture advances or reverses one complete cinematic scene.
+    // Ctrl/Cmd + wheel remains available for precise camera zoom.
+    if (!event.ctrlKey && !event.metaKey) {
+      wheelAccumulatorRef.current += event.deltaY || event.deltaX;
+      if (Math.abs(wheelAccumulatorRef.current) >= 70) {
+        const direction = wheelAccumulatorRef.current > 0 ? 'next' : 'prev';
+        wheelAccumulatorRef.current = 0;
+        dispatch({ type: direction });
+      }
+      if (wheelResetTimerRef.current !== null)
+        window.clearTimeout(wheelResetTimerRef.current);
+      wheelResetTimerRef.current = window.setTimeout(() => {
+        wheelAccumulatorRef.current = 0;
+        wheelResetTimerRef.current = null;
+      }, 260);
+      return;
+    }
+
+    if (hotspot) return;
     const current = Number(gsap.getProperty(world, 'scale')) || 1;
     const nextScale = Math.min(2.8, Math.max(1, current - event.deltaY * 0.001));
     const rect = stageRef.current?.getBoundingClientRect();

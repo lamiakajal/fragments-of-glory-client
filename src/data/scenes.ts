@@ -415,6 +415,63 @@ const rawScenes = [
     ],
   },
   {
+    id: 'political-transition',
+    chapterNumber: 8,
+    chapter: 'Chapter Eight',
+    title: 'Political Transition and Fall',
+    summary:
+      'As Babylon moved through a period of political transition, royal processions, anxious citizens and watchful guards reflected the pressure gathering around the city.',
+    artwork: {
+      kind: 'image',
+      src: '/art/fragments-of-glory-babylon-08-political-transition.webp',
+      sources: [
+        {
+          src: '/art/fragments-of-glory-babylon-08-political-transition-1408.webp',
+          width: 1408,
+        },
+        {
+          src: '/art/fragments-of-glory-babylon-08-political-transition.webp',
+          width: 2816,
+        },
+      ],
+      alt: 'A tense blue-hour Babylonian city during political transition, with a torchlit gate, departing royal procession, guards, messengers and storm clouds opening to amber light.',
+      palette: ['#17264b', '#a35c3c', '#d19a54'],
+    },
+    focus: {
+      x: 0.5,
+      y: 0.5,
+    },
+    hotspots: [
+      {
+        id: 'torchlit-gate',
+        label: 'The torchlit gate',
+        description:
+          'The city gate became a threshold between the protected life of Babylon and the uncertainty beyond its walls.',
+        x: 0.52,
+        y: 0.35,
+        zoom: 2.5,
+      },
+      {
+        id: 'departing-procession',
+        label: 'The departing procession',
+        description:
+          'Royal processions carried messages, symbols and authority through the city during moments of change.',
+        x: 0.7,
+        y: 0.68,
+        zoom: 2.5,
+      },
+      {
+        id: 'watchful-guards',
+        label: 'The watchful guards',
+        description:
+          'Guards watched the roads and walls as political pressure gathered around the city.',
+        x: 0.23,
+        y: 0.66,
+        zoom: 2.5,
+      },
+    ],
+  },
+  {
     id: 'ruins-legacy',
     chapterNumber: 9,
     chapter: 'Chapter Nine',
@@ -465,15 +522,7 @@ const rawScenes = [
 ] satisfies unknown[];
 
 /** Chapters that exist in the story but do not have final artwork yet. */
-const rawPending = [
-  {
-    id: 'political-transition',
-    chapterNumber: 8,
-    chapter: 'Chapter Eight',
-    title: 'Political Transition and Fall',
-    note: 'Artwork pending. This chapter will be added when its final scene is ready.',
-  },
-] satisfies unknown[];
+const rawPending = [] satisfies unknown[];
 
 // Validating at module load catches data mistakes during development and CI.
 export const scenes: Scene[] = sceneListSchema.parse(rawScenes);
