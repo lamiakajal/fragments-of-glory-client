@@ -8,6 +8,7 @@ const TITLES = [
   'The Ishtar Gate',
   'The Royal Gardens',
   'The City Under Pressure',
+  'Ruins, Memory, and Legacy',
 ];
 
 test('intro shows the title and creator credit', async ({ page }) => {
@@ -16,7 +17,7 @@ test('intro shows the title and creator credit', async ({ page }) => {
   await expect(page.getByText('Lamia Kajal').first()).toBeVisible();
 });
 
-test('visitor can walk through all seven scenes and every image loads', async ({
+test('visitor can walk through every ready scene and every image loads', async ({
   page,
 }) => {
   await page.goto('/');
@@ -46,9 +47,6 @@ test('pending chapters are disabled', async ({ page }) => {
   await page.getByRole('button', { name: 'Begin the journey' }).click();
   await expect(
     page.getByRole('button', { name: /Chapter Eight.*pending/ }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole('button', { name: /Chapter Nine.*pending/ }),
   ).toBeDisabled();
 });
 

@@ -2,7 +2,7 @@
 
 A responsive, cinematic historical web experience created by **Lamia Kajal**.
 
-> Status: **Babylon artwork integrated.** Seven approved scenes are live in the viewer. Two story chapters are still pending and are clearly marked.
+> Status: **Babylon artwork integrated.** Eight scenes are live in the viewer. Chapter Eight is still pending and is clearly marked.
 
 This repository contains the website only. The API lives in a separate repository:
 [`fragments-of-glory-server`](https://github.com/lamiakajal/fragments-of-glory-server).
@@ -96,7 +96,7 @@ tests/e2e/      Playwright tests
 
 ## Artwork
 
-The seven scene backgrounds are original, historical-inspired artwork (not museum photographs and not exact reconstructions). They live in `public/art/`:
+The scene backgrounds are original, historical-inspired artwork (not museum photographs and not exact reconstructions). They live in `public/art/`:
 
 | Scene id              | Title                     |
 | --------------------- | ------------------------- |
@@ -107,15 +107,18 @@ The seven scene backgrounds are original, historical-inspired artwork (not museu
 | `ishtar-gate`         | The Ishtar Gate           |
 | `royal-gardens`       | The Royal Gardens         |
 | `city-walls-pressure` | The City Under Pressure   |
+| `ruins-legacy`        | Ruins, Memory, and Legacy |
 
 Each scene has two WebP files: the full 2816 px image and a 1408 px version (`-1408.webp`). The browser picks the smaller one on small screens. The original PNG files are about 7 MB each, so they are kept out of the website on purpose.
 
-**Pending chapters:** _Political Transition and Fall_ and _Ruins, Memory, and Legacy_ have no artwork yet. They appear as dashed, disabled chapter buttons and are listed in `pendingChapters` in `src/data/scenes.ts`. No other image is reused for them.
+**Pending chapter:** _Political Transition and Fall_ (Chapter Eight) has no artwork yet. It appears as a dashed, disabled chapter button and is listed in `pendingChapters` in `src/data/scenes.ts`. No other image is reused for it.
 
-### Adding the two pending scenes later
+**Note on Chapter Nine:** this scene was prepared from a lower-resolution draft (cropped to 16:9, recoloured and enlarged), so it is a little softer than the others. Replace it with a native high-resolution painting when one is available, using the same file names.
+
+### Adding the pending scene later
 
 1. Convert the new image to WebP (full size and a 1408 px version) and put both in `public/art/`.
-2. Move the chapter from `rawPending` into `rawScenes` in `src/data/scenes.ts`, with `artwork`, `focus` and `hotspots`.
+2. Move the chapter from `rawPending` into `rawScenes` (keep its `chapterNumber`) in `src/data/scenes.ts`, with `artwork`, `focus` and `hotspots`.
 3. Make the same change in the server repository's `src/data/scenes.ts`.
 4. Run `npm test`. A test checks that every image path in the data exists in `public/art/`.
 

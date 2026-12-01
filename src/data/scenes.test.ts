@@ -10,7 +10,7 @@ describe('local scene data', () => {
     expect(pendingChapterListSchema.safeParse(pendingChapters).success).toBe(true);
   });
 
-  it('has the seven approved Babylon scenes in order', () => {
+  it('has the eight scenes that have final artwork, in story order', () => {
     expect(scenes.map((scene) => scene.id)).toEqual([
       'river-city',
       'hammurabi-court',
@@ -19,16 +19,21 @@ describe('local scene data', () => {
       'ishtar-gate',
       'royal-gardens',
       'city-walls-pressure',
+      'ruins-legacy',
     ]);
   });
 
-  it('keeps the two unfinished chapters pending, without artwork', () => {
-    expect(pendingChapters.map((item) => item.id)).toEqual([
-      'political-transition',
-      'legacy-ruins',
-    ]);
+  it('keeps the unfinished chapter pending, without artwork', () => {
+    expect(pendingChapters.map((item) => item.id)).toEqual(['political-transition']);
     const sceneIds = new Set(scenes.map((scene) => scene.id));
     for (const item of pendingChapters) expect(sceneIds.has(item.id)).toBe(false);
+  });
+
+  it('gives every chapter its own number, from 1 to 9 with no repeats', () => {
+    const numbers = [...scenes, ...pendingChapters]
+      .map((item) => item.chapterNumber)
+      .sort((a, b) => a - b);
+    expect(numbers).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 
   it('uses unique scene ids and unique hotspot ids', () => {
