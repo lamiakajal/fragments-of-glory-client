@@ -478,6 +478,7 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
       return;
     }
 
+    if (hotspot) return;
     const current = Number(gsap.getProperty(world, 'scale')) || 1;
     const nextScale = Math.min(2.8, Math.max(1, current - event.deltaY * 0.001));
     const rect = stageRef.current?.getBoundingClientRect();
