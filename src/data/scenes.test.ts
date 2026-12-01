@@ -10,7 +10,7 @@ describe('local scene data', () => {
     expect(pendingChapterListSchema.safeParse(pendingChapters).success).toBe(true);
   });
 
-  it('has the eight scenes that have final artwork, in story order', () => {
+  it('has all nine scenes with final artwork, in story order', () => {
     expect(scenes.map((scene) => scene.id)).toEqual([
       'river-city',
       'hammurabi-court',
@@ -19,14 +19,15 @@ describe('local scene data', () => {
       'ishtar-gate',
       'royal-gardens',
       'city-walls-pressure',
+      'political-transition',
       'ruins-legacy',
     ]);
   });
 
-  it('keeps the unfinished chapter pending, without artwork', () => {
-    expect(pendingChapters.map((item) => item.id)).toEqual(['political-transition']);
+  it('has no unfinished chapter after the final artwork is added', () => {
+    expect(pendingChapters).toEqual([]);
     const sceneIds = new Set(scenes.map((scene) => scene.id));
-    for (const item of pendingChapters) expect(sceneIds.has(item.id)).toBe(false);
+    expect(sceneIds.has('political-transition')).toBe(true);
   });
 
   it('gives every chapter its own number, from 1 to 9 with no repeats', () => {

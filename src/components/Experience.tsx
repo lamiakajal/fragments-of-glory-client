@@ -1,11 +1,13 @@
 'use client';
 
+import NextImage from 'next/image';
 import gsap from 'gsap';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import type {
   CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
+  WheelEvent as ReactWheelEvent,
 } from 'react';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { bestSource, smallestSource } from '@/lib/artwork';
@@ -61,9 +63,15 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
   const panelHeadingRef = useRef<HTMLHeadingElement>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const dragRef = useRef<{ x: number; y: number; worldX: number; worldY: number } | null>(
+    null,
+  );
+  const wheelAccumulatorRef = useRef(0);
+  const wheelResetTimerRef = useRef<number | null>(null);
   const lastCameraRef = useRef<{ sceneId: string; w: number; h: number } | null>(null);
 
   const scene = scenes[nav.sceneIndex];
+  const introArtwork = scenes[0]?.artwork;
   const hotspot = scene?.hotspots.find((item) => item.id === nav.hotspotId) ?? null;
 
   // Intro: a single slow reveal. Skipped entirely for reduced motion.
@@ -316,7 +324,10 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
       opacity: 0,
       duration: 0.9,
       ease: 'power2.inOut',
-      onComplete: () => dispatch({ type: 'begin' }),
+      onComplete: () => {
+        dispatch({ type: 'begin' });
+        window.setTimeout(() => dispatch({ type: 'startTour' }), 650);
+      },
     });
   };
 
@@ -325,31 +336,40 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
       // The key forces React to build a fresh element. Without it React would reuse
       // this node for the stage and keep the opacity: 0 that GSAP left behind.
       <main key="intro" className="intro" ref={introRef}>
-        <h1 data-reveal>{siteConfig.name}</h1>
-        <p data-reveal className="lede">
-          {siteConfig.description}
-        </p>
-        <button
-          data-reveal
-          ref={beginRef}
-          type="button"
-          className="primary"
-          onClick={begin}
-        >
-          Begin the journey
-        </button>
-        {pending.length > 0 && (
-          <p data-reveal className="credit">
-            {pending.map((item) => item.chapter).join(' and ')}{' '}
-            {pending.length === 1 ? 'is' : 'are'} still in preparation.
-          </p>
+        {introArtwork?.kind === 'image' && introArtwork.src && (
+          <div className="intro-gallery" aria-hidden="true">
+            <NextImage src={introArtwork.src} alt="" fill priority sizes="100vw" />
+            <span className="intro-gallery-glass" />
+          </div>
         )}
-        <p data-reveal className="credit">
-          Historical-inspired original artwork, not an exact reconstruction. Created by{' '}
-          <a href={siteConfig.creator.github} rel="noopener noreferrer">
-            {siteConfig.creator.name}
-          </a>
-        </p>
+        <div className="intro-clouds" aria-hidden="true" />
+        <div className="intro-copy">
+          <h1 data-reveal>{siteConfig.name}</h1>
+          <p data-reveal className="lede">
+            {siteConfig.description}
+          </p>
+          <button
+            data-reveal
+            ref={beginRef}
+            type="button"
+            className="primary"
+            onClick={begin}
+          >
+            Begin the journey
+          </button>
+          {pending.length > 0 && (
+            <p data-reveal className="credit">
+              {pending.map((item) => item.chapter).join(' and ')}{' '}
+              {pending.length === 1 ? 'is' : 'are'} still in preparation.
+            </p>
+          )}
+          <p data-reveal className="credit">
+            Historical-inspired original artwork, not an exact reconstruction. Created by{' '}
+            <a href={siteConfig.creator.github} rel="noopener noreferrer">
+              {siteConfig.creator.name}
+            </a>
+          </p>
+        </div>
       </main>
     );
   }
@@ -395,14 +415,103 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
 
   const onPointerDown = (event: ReactPointerEvent) => {
     swipeStartRef.current = { x: event.clientX, y: event.clientY };
+    if (event.pointerType !== 'touch' && !hotspot && worldRef.current) {
+      const transform = getComputedStyle(worldRef.current).transform;
+      const matrix = transform !== 'none' ? new DOMMatrix(transform) : new DOMMatrix();
+      dragRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        worldX: matrix.e,
+        worldY: matrix.f,
+      };
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    }
+  };
+  const onPointerMove = (event: ReactPointerEvent) => {
+    const drag = dragRef.current;
+    const world = worldRef.current;
+    if (!drag || !world || !size || hotspot) return;
+    const bounds = coverSize(size.w, size.h);
+    const scale = Number(gsap.getProperty(world, 'scale')) || 1;
+    const nextX = Math.min(
+      0,
+      Math.max(size.w - bounds.worldW * scale, drag.worldX + event.clientX - drag.x),
+    );
+    const nextY = Math.min(
+      0,
+      Math.max(size.h - bounds.worldH * scale, drag.worldY + event.clientY - drag.y),
+    );
+    gsap.set(world, { x: nextX, y: nextY });
+    world.style.setProperty('--zoom', String(scale));
+    setView(viewRectFor({ x: nextX, y: nextY, scale }, size.w, size.h));
   };
   const onPointerUp = (event: ReactPointerEvent) => {
     const start = swipeStartRef.current;
     swipeStartRef.current = null;
+    dragRef.current = null;
     if (!start) return;
     const direction = detectSwipe(event.clientX - start.x, event.clientY - start.y);
     if (direction === 'left') dispatch({ type: 'next' });
     if (direction === 'right') dispatch({ type: 'prev' });
+  };
+  const onWheel = (event: ReactWheelEvent) => {
+    const world = worldRef.current;
+    if (!world || !size) return;
+    event.preventDefault();
+
+    // Normal wheel/trackpad scrolling is the story scrubber: one deliberate
+    // scroll gesture advances or reverses one complete cinematic scene.
+    // Ctrl/Cmd + wheel remains available for precise camera zoom.
+    if (!event.ctrlKey && !event.metaKey) {
+      wheelAccumulatorRef.current += event.deltaY || event.deltaX;
+      if (Math.abs(wheelAccumulatorRef.current) >= 70) {
+        const direction = wheelAccumulatorRef.current > 0 ? 'next' : 'prev';
+        wheelAccumulatorRef.current = 0;
+        dispatch({ type: direction });
+      }
+      if (wheelResetTimerRef.current !== null)
+        window.clearTimeout(wheelResetTimerRef.current);
+      wheelResetTimerRef.current = window.setTimeout(() => {
+        wheelAccumulatorRef.current = 0;
+        wheelResetTimerRef.current = null;
+      }, 260);
+      return;
+    }
+
+    const current = Number(gsap.getProperty(world, 'scale')) || 1;
+    const nextScale = Math.min(2.8, Math.max(1, current - event.deltaY * 0.001));
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const pointerX = event.clientX - rect.left;
+    const pointerY = event.clientY - rect.top;
+    const currentX = Number(gsap.getProperty(world, 'x')) || 0;
+    const currentY = Number(gsap.getProperty(world, 'y')) || 0;
+    const factor = nextScale / current;
+    const bounds = coverSize(size.w, size.h);
+    const nextX = Math.min(
+      0,
+      Math.max(
+        size.w - bounds.worldW * nextScale,
+        pointerX - (pointerX - currentX) * factor,
+      ),
+    );
+    const nextY = Math.min(
+      0,
+      Math.max(
+        size.h - bounds.worldH * nextScale,
+        pointerY - (pointerY - currentY) * factor,
+      ),
+    );
+    gsap.to(world, {
+      x: nextX,
+      y: nextY,
+      scale: nextScale,
+      duration: 0.35,
+      ease: 'power2.out',
+      overwrite: true,
+    });
+    world.style.setProperty('--zoom', String(nextScale));
+    setView(viewRectFor({ x: nextX, y: nextY, scale: nextScale }, size.w, size.h));
   };
   const onPanelKeyDown = (event: ReactKeyboardEvent) => {
     if (event.key === 'Escape') dispatch({ type: 'clearFocus' });
@@ -424,8 +533,13 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
       <div
         className="viewer"
         onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={() => (swipeStartRef.current = null)}
+        onPointerCancel={() => {
+          swipeStartRef.current = null;
+          dragRef.current = null;
+        }}
+        onWheel={onWheel}
       >
         <div className="parallax" ref={parallaxRef}>
           <div className="drift" ref={driftRef}>
@@ -477,7 +591,7 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
           aria-pressed={nav.touring}
           onClick={() => dispatch({ type: nav.touring ? 'stopTour' : 'startTour' })}
         >
-          {nav.touring ? '❚❚ Pause tour' : '▶ Guided tour'}
+          {nav.touring ? '❚❚ Pause journey' : '▶ Continue journey'}
         </button>
       )}
 
@@ -555,7 +669,12 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
               aria-current={entry.index === nav.sceneIndex ? 'true' : undefined}
               onClick={() => dispatch({ type: 'goTo', index: entry.index })}
             >
-              {entry.scene.chapterNumber}
+              <span
+                className="chapter-thumb"
+                style={{ backgroundImage: `url(${smallestSource(entry.scene.artwork)})` }}
+                aria-hidden="true"
+              />
+              <span className="chapter-number">{entry.scene.chapterNumber}</span>
             </button>
           ) : (
             <button

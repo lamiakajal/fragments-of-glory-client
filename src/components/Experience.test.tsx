@@ -21,13 +21,13 @@ const begin = () => {
 const sceneTitle = () => screen.getByRole('heading', { level: 2 });
 
 describe('Experience', () => {
-  it('starts on the intro with the title, creator credit and pending note', () => {
+  it('starts on the intro with the title and creator credit', () => {
     render(<Experience scenes={scenes} pending={pendingChapters} />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'Fragments of Glory',
     );
     expect(screen.getByRole('link', { name: 'Lamia Kajal' })).toBeInTheDocument();
-    expect(screen.getByText(/still in preparation/)).toBeInTheDocument();
+    expect(screen.queryByText(/still in preparation/)).not.toBeInTheDocument();
   });
 
   it('shows the first scene after beginning', () => {
@@ -42,6 +42,12 @@ describe('Experience', () => {
     expect(sceneTitle()).toHaveTextContent('The Court of Hammurabi');
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
     expect(sceneTitle()).toHaveTextContent('The River City');
+  });
+
+  it('advances the cinematic sequence with a mouse wheel scroll', () => {
+    begin();
+    fireEvent.wheel(document.querySelector('.viewer')!, { deltaY: 160 });
+    expect(sceneTitle()).toHaveTextContent('The Court of Hammurabi');
   });
 
   it('can reach every ready scene from the chapter buttons', () => {
@@ -62,14 +68,14 @@ describe('Experience', () => {
     expect(screen.getByRole('button', { name: 'Next scene' })).toBeDisabled();
   });
 
-  it('shows pending chapters as disabled and clearly marked', () => {
+  it('shows all nine chapters as available artwork', () => {
     begin();
-    for (const item of pendingChapters) {
-      const button = screen.getByRole('button', {
-        name: `${item.chapter}: ${item.title} (artwork pending)`,
-      });
-      expect(button).toBeDisabled();
-    }
+    expect(pendingChapters).toEqual([]);
+    expect(
+      screen.getByRole('button', {
+        name: /Chapter Eight: Political Transition and Fall/,
+      }),
+    ).toBeEnabled();
   });
 
   it('opens a hotspot and closes it with Escape', () => {
