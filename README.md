@@ -12,6 +12,8 @@ The client works with local scene data, even when the server is offline.
 
 - Intro screen and a scene/chapter viewer with a camera-style zoom and pan (GSAP timelines)
 - Hotspots that zoom the camera to a point of interest and open a detail panel
+- Guided tour: the camera visits each point of interest and then the next scene by itself
+- Depth and motion: a slow ambient drift, gentle mouse parallax, a fly-in on every new scene and floating dust (all disabled for reduced motion)
 - Keyboard, mouse, touch and swipe controls, plus a minimap
 - Reduced-motion support, loading and error states
 
@@ -62,11 +64,12 @@ The API URL is only ever read from the environment, never hard-coded.
 
 ## Controls
 
-| Input    | Action                                                                                  |
-| -------- | --------------------------------------------------------------------------------------- |
-| Mouse    | Click a glowing hotspot to zoom in; use the chapter buttons to change scene             |
-| Keyboard | Left/Right arrows change scene, Escape zooms out, Tab reaches hotspots, Enter opens one |
-| Touch    | Swipe left/right to change scene, tap a hotspot                                         |
+| Input       | Action                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| Mouse       | Click a glowing hotspot to zoom in; use the chapter buttons to change scene                                         |
+| Keyboard    | Left/Right arrows change scene, Escape zooms out, Tab reaches hotspots, Enter opens one                             |
+| Guided tour | Press "Guided tour" (top left). Any key, click or swipe hands control back to you. Hidden when reduced motion is on |
+| Touch       | Swipe left/right to change scene, tap a hotspot                                                                     |
 
 With reduced motion enabled in the operating system, all transitions are instant.
 

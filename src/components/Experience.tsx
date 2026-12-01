@@ -3,6 +3,7 @@
 import gsap from 'gsap';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import type {
+  CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
 } from 'react';
@@ -24,6 +25,19 @@ import { Artwork } from './Artwork';
 
 const FULL_VIEW: ViewRect = { left: 0, top: 0, width: 1, height: 1 };
 
+// The parallax layer is always a little larger than the screen, so it can move without showing edges.
+const PARALLAX_SCALE = 1.03;
+
+// Floating dust specks. Built from fixed numbers, never random, so the page renders the same every time.
+const DUST = Array.from({ length: 22 }, (_, i) => ({
+  id: i,
+  left: `${(i * 37) % 100}%`,
+  size: 2 + (i % 3),
+  delay: `${-((i * 53) % 24)}s`,
+  duration: `${16 + ((i * 7) % 14)}s`,
+  drift: `${((i % 5) - 2) * 22}px`,
+}));
+
 interface ExperienceProps {
   scenes: Scene[];
   /** Chapters without final artwork. They are shown as clearly marked, disabled items. */
@@ -40,6 +54,8 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
   const beginRef = useRef<HTMLButtonElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
+  const parallaxRef = useRef<HTMLDivElement>(null);
+  const driftRef = useRef<HTMLDivElement>(null);
   const veilRef = useRef<HTMLDivElement>(null);
   const captionRef = useRef<HTMLDivElement>(null);
   const panelHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -96,9 +112,17 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
     if (!nav.started) return;
     const veil = veilRef.current;
     const caption = captionRef.current;
-    if (!veil || !caption || reduced) return;
+    const layer = parallaxRef.current;
+    if (!veil || !caption || !layer || reduced) return;
 
     const ctx = gsap.context(() => {
+      // The new scene starts too close and slightly blurred, then the camera
+      // pulls back and focuses, which reads as flying into the painting.
+      gsap.fromTo(
+        layer,
+        { scale: 1.22, filter: 'blur(10px)' },
+        { scale: PARALLAX_SCALE, filter: 'blur(0px)', duration: 2.8, ease: 'power3.out' },
+      );
       gsap
         .timeline()
         .set(veil, { opacity: 1 })
@@ -163,6 +187,82 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
     };
   }, [nav.started, scene, hotspot, reduced, size]);
 
+  // Slow ambient drift, so the painting is never perfectly still.
+  // It scales up a little first, so the moving edges never show empty space.
+  useEffect(() => {
+    const el = driftRef.current;
+    if (!nav.started || reduced || !el) return;
+    const tween = gsap.fromTo(
+      el,
+      { scale: 1.03, xPercent: 0.7, yPercent: 0.4 },
+      {
+        scale: 1.07,
+        xPercent: -0.7,
+        yPercent: -0.4,
+        duration: 26,
+        ease: 'sine.inOut',
+        yoyo: true,
+        repeat: -1,
+      },
+    );
+    return () => {
+      tween.kill();
+      gsap.set(el, { clearProps: 'transform' });
+    };
+  }, [nav.started, nav.sceneIndex, reduced]);
+
+  // Gentle parallax: the artwork follows the mouse a little. Mouse only.
+  useEffect(() => {
+    const stage = stageRef.current;
+    const layer = parallaxRef.current;
+    if (!nav.started || reduced || !stage || !layer) return;
+    const moveX = gsap.quickTo(layer, 'x', { duration: 1.2, ease: 'power3.out' });
+    const moveY = gsap.quickTo(layer, 'y', { duration: 1.2, ease: 'power3.out' });
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
+      const rect = stage.getBoundingClientRect();
+      const nx = (event.clientX - rect.left) / rect.width - 0.5;
+      const ny = (event.clientY - rect.top) / rect.height - 0.5;
+      moveX(-nx * rect.width * 0.014);
+      moveY(-ny * rect.height * 0.014);
+    };
+    stage.addEventListener('pointermove', onMove);
+    return () => {
+      stage.removeEventListener('pointermove', onMove);
+      gsap.to(layer, { x: 0, y: 0, duration: 0.6 });
+    };
+  }, [nav.started, reduced]);
+
+  // Guided tour: the camera visits each point of interest by itself.
+  // Any action from the visitor stops it (see navReducer).
+  useEffect(() => {
+    if (!nav.touring || !scene) return;
+    const spots = scene.hotspots;
+    const index = nav.hotspotId
+      ? spots.findIndex((item) => item.id === nav.hotspotId)
+      : -1;
+
+    let delay: number;
+    let action: () => void;
+    if (index === -1) {
+      // Resting wide view at the start of a scene.
+      const first = spots[0];
+      delay = 3800;
+      action = first
+        ? () => dispatch({ type: 'tourFocus', id: first.id })
+        : () => dispatch({ type: 'tourNext' });
+    } else {
+      const following = spots[index + 1];
+      delay = 6500;
+      action = following
+        ? () => dispatch({ type: 'tourFocus', id: following.id })
+        : () => dispatch({ type: 'tourNext' });
+    }
+
+    const timer = window.setTimeout(action, delay);
+    return () => window.clearTimeout(timer);
+  }, [nav.touring, nav.sceneIndex, nav.hotspotId, scene]);
+
   // Warm the cache with the neighbouring scenes so changing scene feels instant.
   useEffect(() => {
     if (!nav.started || !size) return;
@@ -176,9 +276,10 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
   }, [nav.started, nav.sceneIndex, scenes, size]);
 
   // Keep keyboard focus sensible when the detail panel opens and closes.
+  // The tour opens hotspots too, but must not steal focus, so only visitor-opened ones count.
   useEffect(() => {
     if (nav.hotspotId) {
-      panelHeadingRef.current?.focus({ preventScroll: true });
+      if (lastTriggerRef.current) panelHeadingRef.current?.focus({ preventScroll: true });
     } else if (lastTriggerRef.current) {
       lastTriggerRef.current.focus({ preventScroll: true });
       lastTriggerRef.current = null;
@@ -310,26 +411,59 @@ export function Experience({ scenes, pending = [] }: ExperienceProps) {
         onPointerUp={onPointerUp}
         onPointerCancel={() => (swipeStartRef.current = null)}
       >
-        <div className="world" ref={worldRef} style={worldStyle}>
-          <Artwork key={scene.id} scene={scene} />
-          {scene.hotspots.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="hotspot"
-              style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%` }}
-              aria-label={item.label}
-              aria-expanded={nav.hotspotId === item.id}
-              onClick={(event) => openHotspot(item.id, event.currentTarget)}
-            >
-              <span className="hotspot-dot" aria-hidden="true" />
-            </button>
-          ))}
+        <div className="parallax" ref={parallaxRef}>
+          <div className="drift" ref={driftRef}>
+            <div className="world" ref={worldRef} style={worldStyle}>
+              <Artwork key={scene.id} scene={scene} />
+              {scene.hotspots.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="hotspot"
+                  style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%` }}
+                  aria-label={item.label}
+                  aria-expanded={nav.hotspotId === item.id}
+                  onClick={(event) => openHotspot(item.id, event.currentTarget)}
+                >
+                  <span className="hotspot-dot" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
+        {!reduced && (
+          <div className="dust" aria-hidden="true">
+            {DUST.map((speck) => (
+              <span
+                key={speck.id}
+                style={
+                  {
+                    left: speck.left,
+                    '--s': `${speck.size}px`,
+                    '--delay': speck.delay,
+                    '--d': speck.duration,
+                    '--dx': speck.drift,
+                  } as CSSProperties
+                }
+              />
+            ))}
+          </div>
+        )}
         <div className="shade" aria-hidden="true" />
         <div className="frame" aria-hidden="true" />
         <div className="veil" ref={veilRef} aria-hidden="true" />
       </div>
+
+      {!reduced && (
+        <button
+          type="button"
+          className="tour-button"
+          aria-pressed={nav.touring}
+          onClick={() => dispatch({ type: nav.touring ? 'stopTour' : 'startTour' })}
+        >
+          {nav.touring ? '❚❚ Pause tour' : '▶ Guided tour'}
+        </button>
+      )}
 
       <div
         className="minimap"
