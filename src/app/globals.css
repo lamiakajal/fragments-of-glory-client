@@ -112,6 +112,21 @@ button {
   -webkit-user-select: none;
 }
 
+/* Three stacked layers give the scene depth:
+   parallax (follows the mouse) > drift (slow ambient motion) > world (the camera). */
+.parallax,
+.drift {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
+/* Slightly larger than the screen, so it can move without showing edges. */
+.parallax {
+  transform: scale(1.03);
+}
+
 /* The artwork layer. JavaScript gives it a "cover" size (16:9, never stretched);
    until then it simply fills the screen. */
 .world {
@@ -178,6 +193,58 @@ img.artwork[data-ready='true'] {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* Floating dust specks, drawn with CSS only. */
+.dust {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dust span {
+  position: absolute;
+  bottom: -10px;
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: #f2d9a6;
+  opacity: 0;
+  animation: rise var(--d) linear var(--delay) infinite;
+}
+
+@keyframes rise {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.55;
+  }
+  90% {
+    opacity: 0.3;
+  }
+  100% {
+    transform: translate(var(--dx), -110vh);
+    opacity: 0;
+  }
+}
+
+.tour-button {
+  position: absolute;
+  top: clamp(1rem, 3vw, 2rem);
+  left: clamp(1rem, 3vw, 2rem);
+  min-height: 44px;
+  padding: 0.5rem 1.1rem;
+  background: #0e1118d9;
+  border: 1px solid #c9a45c88;
+  border-radius: 999px;
+}
+
+.tour-button[aria-pressed='true'] {
+  background: var(--gilt);
+  color: var(--ink);
 }
 
 /* Darkens the edges so text and controls stay readable over bright artwork. */

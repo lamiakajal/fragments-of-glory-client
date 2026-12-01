@@ -88,6 +88,13 @@ describe('Experience', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('could not be loaded');
   });
 
+  it('hides the guided tour when the visitor prefers reduced motion', () => {
+    begin();
+    expect(
+      screen.queryByRole('button', { name: /guided tour/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows an error message when there are no scenes', () => {
     render(<Experience scenes={[]} />);
     expect(screen.getByRole('alert')).toBeInTheDocument();
